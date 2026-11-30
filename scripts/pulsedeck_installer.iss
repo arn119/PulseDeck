@@ -4,7 +4,7 @@
 #define MyAppName "PulseDeck"
 #define MyAppVersion "2.0.0"
 #define MyAppPublisher "PulseDeck"
-#define MyAppURL "https://github.com/pulsedeck/PulseDeck"
+#define MyAppURL "https://github.com/arn119/PulseDeck"
 
 [Setup]
 AppId={{9B7C4E12-4F5A-4D3E-8E21-9C0A12345678}

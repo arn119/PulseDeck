@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 APP_VERSION = "2.0.0"
-DEFAULT_GITHUB_REPO = "pulsedeck/PulseDeck"
+DEFAULT_GITHUB_REPO = "arn119/PulseDeck"
 
 
 def parse_semver(version_str: str) -> tuple[int, ...]:

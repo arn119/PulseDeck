@@ -112,7 +112,7 @@ def parse_lrc_with_words(synced_lrc: str = "", plain_lyrics: str = "", duration_
 def _http_get_json(url: str, timeout: float = 4.0) -> Any:
     req = urllib.request.Request(
         url,
-        headers={"User-Agent": "PulseDeck/2.0 (https://github.com/pulsedeck/PulseDeck)", "Accept": "application/json"},
+        headers={"User-Agent": "PulseDeck/2.0 (https://github.com/arn119/PulseDeck)", "Accept": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))

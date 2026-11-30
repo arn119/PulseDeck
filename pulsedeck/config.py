@@ -58,7 +58,7 @@ def default_preferences() -> dict[str, Any]:
         "spotify_auto_mute": True,
         "game_hud_auto_page": True,
         "notify_on_task_done": True,
-        "github_repo": "pulsedeck/PulseDeck",
+        "github_repo": "arn119/PulseDeck",
         "auto_update_check": True,
     }
 

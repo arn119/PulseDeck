@@ -1147,7 +1147,7 @@ class ConfiguratorWindow(QMainWindow):
         upd_row = QHBoxLayout()
         upd_row.addWidget(QLabel("GitHub Auto-Update Repo:"))
         self.pref_repo_edit = QLineEdit()
-        self.pref_repo_edit.setPlaceholderText("owner/PulseDeck")
+        self.pref_repo_edit.setPlaceholderText("arn119/PulseDeck")
         self.pref_repo_edit.editingFinished.connect(
             lambda: self._save_pref_patch({"github_repo": self.pref_repo_edit.text().strip() or DEFAULT_GITHUB_REPO})
         )
