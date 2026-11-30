@@ -1,0 +1,74 @@
+name: Build Release (Windows Installer + Android APK)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: mlugg/setup-zig@v1
+        with:
+          version: 0.14.0
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pytest
+      - name: Compile native DirectShow Virtual Camera DLL
+        run: |
+          zig c++ -target x86_64-windows-gnu -shared -O2 -std=c++17 -D_WIN32_WINNT=0x0601 `
+            native/pulsedeck_vcam.cpp native/pulsedeck_vcam.def `
+            -o assets/PulseDeckCamera64.dll -lole32 -loleaut32 -luuid -ladvapi32 -lstrmiids
+      - name: Build Windows EXEs & Setup Installer
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name PulseDeck --icon assets/pulsedeck.ico --add-data "web;web" --add-data "assets;assets" launch_pulsedeck.py
+          python -m PyInstaller --noconfirm --clean --windowed --name PulseDeckWebcam --icon assets/pulsedeck.ico --add-data "web;web" --add-data "assets;assets" --distpath .pyi_cam launch_webcam.py
+          New-Item -ItemType Directory -Force -Path dist/PulseDeckWebcam | Out-Null
+          Copy-Item .pyi_cam/PulseDeckWebcam/* dist/PulseDeckWebcam -Recurse -Force
+          choco install innosetup -y
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" scripts/pulsedeck_installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: dist/PulseDeck-Setup.exe
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Build Android APK
+        run: |
+          cd android
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../PulseDeck.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: PulseDeck.apk
+
+  publish-release:
+    needs: [build-windows, build-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            windows-installer/PulseDeck-Setup.exe
+            android-apk/PulseDeck.apk

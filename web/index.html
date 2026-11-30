@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#06080b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon_192.png">
+  <link rel="apple-touch-icon" href="/icons/icon_192.png">
+  <link rel="stylesheet" href="/style.css">
+  <title>PulseDeck</title>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Dashboard View (PhoneBox Style) -->
+    <main id="dashboardView" class="view active">
+      <div class="dash-grid">
+        <section id="dashClockSection" class="dash-clock">
+          <div class="status-line">
+            <span id="connDot" class="dot off"></span>
+            <span id="connText">Verbinde…</span>
+            <span class="sep">·</span>
+            <span id="hostName">PC</span>
+            <span id="tabletModeBadge" class="s-pill hidden">📱 Tablet</span>
+          </div>
+          <div class="clock-face">
+            <span id="clockHH">--</span><span id="clockColon" class="colon">:</span><span id="clockMM">--</span><span id="clockSS" class="sec">--</span>
+          </div>
+          <div id="clockDate" class="clock-date">---</div>
+        </section>
+
+        <section id="dashGaugesSection" class="gauges-row">
+          <div class="card gauge-card" style="--q: var(--cpu);">
+            <div class="g-dial" id="gaugeCpu"></div>
+            <div class="g-label">CPU</div>
+            <div class="g-sub" id="subCpu">-- GHz</div>
+          </div>
+          <div class="card gauge-card" style="--q: var(--ram);">
+            <div class="g-dial" id="gaugeRam"></div>
+            <div class="g-label">RAM</div>
+            <div class="g-sub" id="subRam">-- GB</div>
+          </div>
+          <div class="card gauge-card" style="--q: var(--gpu);">
+            <div class="g-dial" id="gaugeDisk"></div>
+            <div class="g-label">DISK</div>
+            <div class="g-sub" id="subDisk">-- GB frei</div>
+          </div>
+          <div class="card gauge-card" style="--q: var(--net);">
+            <div class="g-dial" id="gaugeVol"></div>
+            <div class="g-label">AUDIO</div>
+            <div class="g-sub" id="subVol">Master</div>
+          </div>
+        </section>
+
+        <section class="card media-card">
+          <div class="m-head">
+            <span class="m-badge" id="mediaHostBadge">PC MEDIEN &amp; LAUTSTÄRKE</span>
+            <span class="m-net" id="netLabel">↑ 0 / ↓ 0 kbps</span>
+          </div>
+          <div class="m-controls">
+            <button class="ic" id="mPrevBtn" type="button" aria-label="Zurück"></button>
+            <button class="ic play" id="mPlayBtn" type="button" aria-label="Play / Pause"></button>
+            <button class="ic" id="mNextBtn" type="button" aria-label="Weiter"></button>
+            <div class="vol-box">
+              <button class="ic sm" id="mMuteBtn" type="button" aria-label="Stumm"></button>
+              <input id="volSlider" type="range" min="0" max="100" value="50">
+              <span id="volNum" class="vol-num">50</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="spotifyCard" class="card spotify-card">
+          <div class="s-head">
+            <div class="s-title-wrap">
+              <span class="s-badge">🎵 SPOTIFY</span>
+              <span id="spotAutoBadge" class="s-pill">Auto-Mute AN</span>
+            </div>
+            <span id="spotStateText" class="s-state">Nicht aktiv</span>
+          </div>
+          <div class="s-track-row">
+            <div class="s-track-info">
+              <div id="spotTrack" class="s-track">Keine Wiedergabe</div>
+              <div id="spotArtist" class="s-artist">Spotify auf PC starten</div>
+            </div>
+            <div class="s-transport">
+              <button class="ic sm" id="spotLyricsBtn" type="button" aria-label="Live-Lyrics">🎤</button>
+              <button class="ic sm" id="spotPrevBtn" type="button" aria-label="Spotify Zurück">⏮</button>
+              <button class="ic sm play" id="spotPlayBtn" type="button" aria-label="Spotify Play/Pause">⏯</button>
+              <button class="ic sm" id="spotNextBtn" type="button" aria-label="Spotify Weiter">⏭</button>
+            </div>
+          </div>
+          <div id="spotMiniLyric" class="s-mini-lyric hidden">♪ Tippe auf 🎤 für Live-Lyrics</div>
+          <div class="vol-box s-vol-box">
+            <button class="ic sm" id="spotMuteBtn" type="button" aria-label="Spotify Stumm">🔊</button>
+            <input id="spotVolSlider" type="range" min="0" max="100" value="100">
+            <span id="spotVolNum" class="vol-num">100</span>
+          </div>
+        </section>
+
+        <!-- Tablet-only Embedded Live Synced Lyrics Card -->
+        <section id="tabletLyricsCard" class="card tablet-lyrics-card">
+          <div class="s-head">
+            <span class="s-badge">🎤 LIVE-LYRICS</span>
+            <span id="tabLyricTime" class="s-state">00:00 / 00:00</span>
+          </div>
+          <div id="tabletLyricsFeed" class="lyrics-feed compact-feed">
+            <div class="lyric-empty">Starte einen Song in Spotify für synchrone Wort- &amp; Satz-Lyrics.</div>
+          </div>
+        </section>
+
+        <section id="dashQuickGrid" class="quick-grid"></section>
+      </div>
+    </main>
+
+    <!-- Full-Screen Stream Deck View (PhoneBox Deck Style) -->
+    <main id="deckView" class="view">
+      <section id="deckGrid" class="deck-grid"></section>
+    </main>
+
+    <!-- Dynamic Active-Only Game HUD View -->
+    <main id="gameView" class="view">
+      <div class="game-hud-scroll">
+        <section class="card game-hero">
+          <div class="gh-top">
+            <div>
+              <span id="gameGenreBadge" class="s-badge">🎮 AKTIVES SPIEL</span>
+              <h2 id="gameTitle">Spiel läuft…</h2>
+              <p id="gameMeta" class="gh-meta">Taskleiste / Prozess wird überwacht</p>
+            </div>
+            <span id="gameSourceBadge" class="s-pill">LIVE</span>
+          </div>
+          <div class="gh-metrics">
+            <div class="gh-stat">
+              <span class="gh-k">CPU-LAST</span>
+              <strong id="gameCpuVal">0%</strong>
+            </div>
+            <div class="gh-stat">
+              <span class="gh-k">RAM</span>
+              <strong id="gameRamVal">0 MB</strong>
+            </div>
+            <div class="gh-stat">
+              <span class="gh-k">SPIELZEIT</span>
+              <strong id="gameSessionVal">0m</strong>
+            </div>
+          </div>
+          <p id="gameSummary" class="gh-summary"></p>
+          <p id="gameHardware" class="gh-hw"></p>
+          <button id="applyGameSetupBtn" class="primary-btn ok-btn" type="button">⚡ Setup-Optimierung übernehmen</button>
+        </section>
+
+        <section class="card game-panel">
+          <div class="gp-head">⚙️ Empfohlene Settings für deinen PC</div>
+          <div id="gameSettingsList" class="game-settings-list"></div>
+        </section>
+
+        <section class="card game-panel">
+          <div class="gp-head">💡 Tipps &amp; Setup-Hinweise</div>
+          <ul id="gameTipsList" class="game-tips-list"></ul>
+        </section>
+      </div>
+    </main>
+
+    <!-- Webcam Studio View -->
+    <main id="webcamView" class="view">
+      <div class="card webcam-stage">
+        <video id="camVideo" autoplay playsinline muted></video>
+        <div id="camOverlay" class="cam-overlay">
+          <div class="overlay-card">
+            <div class="overlay-title">📹 Handy-Webcam</div>
+            <p id="camStatusText">Tippe auf „Kamera starten“, um das Live-Bild per WLAN an die PC-Webcam-App zu senden.</p>
+            <button id="startCamBigBtn" class="primary-btn" type="button">▶ Kamera starten</button>
+          </div>
+        </div>
+        <div id="camLiveBadge" class="live-badge hidden">● LIVE WLAN</div>
+      </div>
+
+      <section class="card cam-controls">
+        <div class="cam-btn-row">
+          <button id="toggleStreamBtn" class="primary-btn" type="button">▶ Starten</button>
+          <button id="flipCamBtn" class="ctrl-btn" type="button">🔄 Front/Back</button>
+          <button id="torchBtn" class="ctrl-btn" type="button">🔦 Licht</button>
+          <button id="pauseBtn" class="ctrl-btn" type="button">⏸ Pause</button>
+          <button id="mirrorBtn" class="ctrl-btn" type="button">🪞 Spiegeln</button>
+        </div>
+
+        <div class="cam-select-row">
+          <label>Auflösung
+            <select id="resSelect">
+              <option value="480p">480p</option>
+              <option value="720p" selected>720p (HD)</option>
+              <option value="1080p">1080p (FHD)</option>
+            </select>
+          </label>
+          <label>FPS
+            <select id="fpsSelect">
+              <option value="15">15 FPS</option>
+              <option value="24">24 FPS</option>
+              <option value="30" selected>30 FPS</option>
+              <option value="60">60 FPS</option>
+            </select>
+          </label>
+          <label class="zoom-wrap">Zoom (<span id="zoomVal">1.0×</span>)
+            <input id="zoomRange" type="range" min="1.0" max="4.0" step="0.1" value="1.0">
+          </label>
+        </div>
+      </section>
+    </main>
+
+    <!-- Tablet / Mobile 2nd Windows Monitor View -->
+    <main id="screenView" class="view">
+      <div id="screenToolbar" class="card screen-toolbar">
+        <div class="st-group">
+          <span id="screenStatusPill" class="s-pill">🖥️ Verbinde…</span>
+          <select id="screenMonitorSelect"></select>
+          <select id="screenResSelect">
+            <option value="960">Schnell (960px)</option>
+            <option value="1280" selected>HD (1280px)</option>
+            <option value="1920">FHD (1920px)</option>
+          </select>
+          <select id="screenFpsSelect">
+            <option value="15">15 FPS</option>
+            <option value="22" selected>22 FPS</option>
+            <option value="30">30 FPS</option>
+          </select>
+        </div>
+        <div class="st-group">
+          <button id="screenTouchBtn" class="ctrl-btn active" type="button">👆 Touch-Maus: AN</button>
+          <button id="screenRightClickBtn" class="ctrl-btn" type="button">🖱️ Rechtsklick</button>
+          <button id="screenTextBtn" class="ctrl-btn" type="button">⌨️ Text</button>
+          <button id="screenSetupBtn" class="ctrl-btn" type="button">➕ 2. Monitor</button>
+          <button id="screenFullBtn" class="ctrl-btn" type="button">⛶ Vollbild</button>
+        </div>
+      </div>
+      <div id="screenStage" class="card screen-stage">
+        <canvas id="screenCanvas"></canvas>
+        <button id="screenExitFullBtn" class="ctrl-btn hidden" type="button">✕ Leiste zeigen</button>
+      </div>
+    </main>
+
+    <!-- Bottom PhoneBox Page Navigation Bar -->
+    <nav id="pageBar" class="pagebar">
+      <div id="pageNavItems" class="pagebar-items"></div>
+      <button id="navGameBtn" class="pb-btn game-pill hidden" type="button">🎮 Spiel</button>
+      <button id="navLyricsBtn" class="pb-btn" type="button">🎤 Lyrics</button>
+      <button id="navScreenBtn" class="pb-btn screen-pill" type="button">🖥️ 2. Monitor</button>
+      <button id="navAiBtn" class="pb-btn ai-pill" type="button">🌵 KI</button>
+      <button id="navNotifyBtn" class="pb-btn" type="button">🔔 <span id="aprBadge" class="apr-badge hidden">0</span></button>
+      <button id="navSettingsBtn" class="pb-btn" type="button" aria-label="Design &amp; Einstellungen">🎨</button>
+      <button id="installBtn" class="pb-btn hidden" type="button">📲 App</button>
+      <button id="navCamBtn" class="pb-btn cam-pill" type="button">📹 Webcam</button>
+    </nav>
+
+    <!-- Live Synced Word/Sentence Lyrics Overlay Modal -->
+    <div id="lyricsModal" class="modal hidden">
+      <div class="card modal-card lyrics-sheet">
+        <div class="sheet-head">
+          <div>
+            <h3 id="lyricsTrackTitle">🎤 Live-Lyrics</h3>
+            <p id="lyricsTrackArtist" class="sheet-sub">Spotify</p>
+          </div>
+          <div class="st-group">
+            <span id="lyricsTimeBadge" class="s-pill">00:00 / 00:00</span>
+            <button id="lyricsCloseBtn" class="ic sm" type="button" aria-label="Schließen">✕</button>
+          </div>
+        </div>
+        <div class="lyric-progress-track"><div id="lyricsProgressBar" class="lyric-progress-fill"></div></div>
+        <div id="lyricsModalFeed" class="lyrics-feed">
+          <div class="lyric-empty">Warte auf aktiven Song in Spotify…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cactus Needle 3 Mobile AI Button Studio -->
+    <div id="aiModal" class="modal hidden">
+      <div class="card modal-card ai-sheet">
+        <div class="sheet-head">
+          <h3>🌵 Cactus Needle 3 — Button-Studio</h3>
+          <button id="aiCloseBtn" class="ic sm" type="button" aria-label="Schließen">✕</button>
+        </div>
+        <p class="sheet-sub">Beschreibe, was du brauchst (z. B. „Ich brauche einen Button für Discord muten“ oder „Fortnite starten“) – PC-Apps, Hotkeys &amp; Guides werden direkt geprüft.</p>
+        <div class="ai-input-row">
+          <input id="aiPromptInput" type="text" placeholder="z. B. Discord muten oder Fortnite">
+          <button id="aiSearchBtn" class="primary-btn ai-btn" type="button">✨ Finden</button>
+        </div>
+        <div class="ai-chips">
+          <button class="chip-btn" type="button" data-prompt="ich brauche ein button für muten discord">🔇 Discord Mute</button>
+          <button class="chip-btn" type="button" data-prompt="ich brauche ein button um fortnite zu starten">🎮 Fortnite</button>
+          <button class="chip-btn" type="button" data-prompt="Spotify leiser oder mute">🎵 Spotify</button>
+          <button class="chip-btn" type="button" data-prompt="Mikrofon stumm schalten">🎙️ Mic Mute</button>
+        </div>
+
+        <div id="aiGuideBox" class="ai-guide hidden">
+          <div id="aiGuideTitle" class="ai-guide-title"></div>
+          <ol id="aiGuideSteps" class="ai-guide-steps"></ol>
+        </div>
+
+        <div id="aiPreviewBox" class="ai-preview hidden">
+          <div class="ai-preview-hero">
+            <div id="aiIconBox" class="ai-icon-preview">⚡</div>
+            <div class="ai-hero-info">
+              <div id="aiMetaBadge" class="ai-meta-badge">Treffer geladen — vor Speichern anpassbar</div>
+              <select id="aiCandSelect" class="hidden"></select>
+            </div>
+          </div>
+          <div class="ai-form-grid">
+            <label>Name <input id="aiEditLabel" type="text"></label>
+            <label>Untertitel <input id="aiEditSub" type="text"></label>
+            <label>Aktionstyp
+              <select id="aiEditType">
+                <option value="app">Programm / Spiel (app)</option>
+                <option value="hotkey">Hotkey</option>
+                <option value="media">Medien-Taste</option>
+                <option value="volume_set">Master-Lautstärke %</option>
+                <option value="spotify_volume">Spotify Lautstärke %</option>
+                <option value="spotify_mute">Spotify Mute / Auto</option>
+                <option value="url">Webseite (URL)</option>
+                <option value="command">PowerShell-Befehl</option>
+                <option value="text">Text-Makro</option>
+                <option value="webcam">Webcam</option>
+              </select>
+            </label>
+            <label>Farbe <input id="aiEditColor" type="color" value="#7c3aed"></label>
+            <label class="span2">Befehl / URI / Ziel <input id="aiEditValue" type="text"></label>
+            <label class="span2">Bild- / EXE-Pfad (optional) <input id="aiEditIconPath" type="text"></label>
+            <label class="span2">Ziel-Seite <select id="aiEditPage"></select></label>
+          </div>
+          <button id="aiSaveBtn" class="primary-btn ok-btn" type="button">✅ Prüfen &amp; Speichern</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Customizer & Preferences Modal (Synced PC + Android) -->
+    <div id="settingsModal" class="modal hidden">
+      <div class="card modal-card ai-sheet">
+        <div class="sheet-head">
+          <h3>🎨 Design &amp; App anpassen</h3>
+          <button id="settingsCloseBtn" class="ic sm" type="button" aria-label="Schließen">✕</button>
+        </div>
+        <p class="sheet-sub">Alle Einstellungen gelten für Handy/Android und synchronisieren sich live mit PulseDeck Studio am PC.</p>
+        <div class="ai-form-grid">
+          <label>Design-Theme
+            <select id="prefThemeSelect">
+              <option value="dark">Dark Glass (Standard)</option>
+              <option value="oled">Pure OLED Schwarz</option>
+              <option value="midnight">Midnight Blau</option>
+              <option value="cyber">Neon Cyber</option>
+              <option value="emerald">Emerald Dark</option>
+              <option value="light">Hell / Tageslicht</option>
+            </select>
+          </label>
+          <label>Akzentfarbe <input id="prefAccentInput" type="color" value="#2dd4bf"></label>
+          <label>Karten-Stil
+            <select id="prefCardStyleSelect">
+              <option value="glass">Glass</option>
+              <option value="solid">Solid</option>
+              <option value="neon">Neon Border</option>
+            </select>
+          </label>
+          <label>Geräte-Layout
+            <select id="prefDeviceLayoutSelect">
+              <option value="auto">Auto (Handy / Tablet)</option>
+              <option value="tablet">Tablet (Erweitert + Lyrics)</option>
+              <option value="phone">Handy (Kompakt Querformat)</option>
+            </select>
+          </label>
+          <label class="toggle-row"><input id="prefCompactToggle" type="checkbox"> Kompakter Modus</label>
+          <label class="toggle-row"><input id="prefClockToggle" type="checkbox" checked> Uhr auf Dashboard</label>
+          <label class="toggle-row"><input id="prefGaugesToggle" type="checkbox" checked> PC-Werte (CPU/RAM)</label>
+          <label class="toggle-row"><input id="prefSpotifyToggle" type="checkbox" checked> Spotify Live-Widget</label>
+          <label class="toggle-row"><input id="prefLyricsToggle" type="checkbox" checked> Live-Lyrics (Wort &amp; Satz)</label>
+          <label class="toggle-row"><input id="prefQuickDeckToggle" type="checkbox" checked> Schnellstart-Tasten</label>
+          <label class="toggle-row"><input id="prefSpotifyAutoMuteToggle" type="checkbox" checked> Spotify Auto-Mute bei Pause</label>
+          <label class="toggle-row"><input id="prefGameAutoPageToggle" type="checkbox" checked> Spiel-Seite bei Start aktiv</label>
+          <label class="toggle-row"><input id="prefKeepScreenToggle" type="checkbox" checked> Display wach halten</label>
+          <label class="toggle-row"><input id="prefHapticsToggle" type="checkbox" checked> Vibration / Haptik</label>
+          <label class="toggle-row span2"><input id="prefNotifyToggle" type="checkbox" checked> KI Fertig-Benachrichtigungen ans Handy</label>
+        </div>
+        <button id="prefSaveBtn" class="primary-btn ok-btn" type="button">💾 Übernehmen &amp; Synchronisieren</button>
+      </div>
+    </div>
+
+    <!-- Antigravity Mobile Confirmation Overlay -->
+    <div id="approvalModal" class="modal hidden">
+      <div class="card modal-card apr-card">
+        <div class="apr-top">
+          <span id="aprSource" class="apr-source">ANTIGRAVITY BESTÄTIGUNG</span>
+          <button id="aprDismissBtn" class="ic sm" type="button" aria-label="Später">✕</button>
+        </div>
+        <h3 id="aprTitle">Bestätigung angefordert</h3>
+        <p id="aprMessage" class="apr-msg"></p>
+        <input id="aprNoteInput" type="text" placeholder="Optionale Antwort / Notiz für Antigravity…">
+        <div class="apr-actions">
+          <button id="aprDenyBtn" class="ctrl-btn deny-btn" type="button">❌ Ablehnen</button>
+          <button id="aprConfirmBtn" class="primary-btn ok-btn" type="button">✅ Bestätigen</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Token Modal (shown only if Token protection is enabled & missing) -->
+    <div id="tokenModal" class="modal hidden">
+      <div class="card modal-card">
+        <h3>Kopplungs-Token benötigt</h3>
+        <p>Bitte gib den Token aus PulseDeck Studio ein oder scanne den QR-Code.</p>
+        <input id="tokenInput" type="text" placeholder="Token eingeben…">
+        <button id="tokenSaveBtn" class="primary-btn" type="button">Verbinden</button>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <canvas id="captureCanvas" class="offscreen-canvas"></canvas>
+  <script src="/app.js"></script>
+</body>
+</html>

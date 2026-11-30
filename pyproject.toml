@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsedeck"
+version = "2.0.0"
+description = "WLAN Stream Deck, Dynamic Game-HUD & Optimizer, Spotify Auto-Mute, Lag-Free Phone Webcam & Android/PWA Client"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+  "PySide6-Essentials>=6.8",
+  "aiohttp>=3.11",
+  "cryptography>=44.0",
+  "psutil>=6.0",
+  "qrcode>=8.0",
+  "pillow>=11.0",
+  "pyautogui>=0.9.54",
+  "pycaw>=20240210",
+  "comtypes>=1.4",
+  "numpy>=2.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pyinstaller>=6.0"]
+
+[project.scripts]
+pulsedeck = "pulsedeck.ui_configurator:main"
+pulsedeck-webcam = "pulsedeck.ui_webcam:main"
+pulsedeck-mcp = "pulsedeck.mcp_bridge:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

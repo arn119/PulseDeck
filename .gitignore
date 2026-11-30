@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Local runtime config, pairing tokens & self-signed certs
+config/
+Python/
+*.pem
+*.key
+*.crt
+
+# Build artifacts & PyInstaller staging
+build/
+dist/
+.pyi_build/
+.pyi_build_cam/
+.pyi_dist_cam/
+.pyi_spec/
+*.spec
+PulseDeck.apk
+assets/PulseDeck.apk
+
+# Android Studio / Gradle caches & build outputs
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+*.iml
+*.keystore
+*.jks
+
+# Logs & OS files
+*.log
+Thumbs.db
+.DS_Store
