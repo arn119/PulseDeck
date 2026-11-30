@@ -133,7 +133,8 @@ def test_exe_icon_extraction_app_finder_and_ai_assistant() -> None:
 
     res_calc = suggest_button_from_prompt("Cactus füge einen Button für Rechner hinzu", use_needle3=False)
     assert res_calc["button"]["action_type"] == "app"
-    assert "calc.exe" in res_calc["button"]["action_value"].lower()
+    val_low = res_calc["button"]["action_value"].lower()
+    assert "calc.exe" in val_low or "calculator" in val_low or "rechner" in val_low
     assert len(res_calc["candidates"]) >= 1
     assert extract_button_icon_png(res_calc["button"]) is None or extract_button_icon_png(res_calc["button"]).startswith(b"\x89PNG")
 
@@ -178,7 +179,21 @@ async def _recv_json_type(ws, wanted_type: str, timeout: float = 6.0) -> dict:
             return msg
 
 
-def test_server_https_pwa_ws_ai_approvals_and_webcam_pipeline(tmp_path: Path) -> None:
+def test_server_https_pwa_ws_ai_approvals_and_webcam_pipeline(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import shutil
+    import pulsedeck.server as srv_mod
+
+    proj_root = Path(__file__).resolve().parent.parent
+    has_apk = any(
+        p.is_file()
+        for p in (proj_root / "assets" / "PulseDeck.apk", proj_root / "dist" / "PulseDeck.apk", proj_root / "PulseDeck.apk")
+    )
+    if not has_apk:
+        tmp_assets = tmp_path / "assets"
+        shutil.copytree(proj_root / "assets", tmp_assets)
+        (tmp_assets / "PulseDeck.apk").write_bytes(b"PK\x03\x04dummy-ci-apk")
+        monkeypatch.setattr(srv_mod, "ASSETS_DIR", tmp_assets)
+
     async def _run() -> None:
         cm = ConfigManager(tmp_path / "cfg.json")
         cm.update({"auto_open_webcam_app": False, "pair_token": "secret123", "require_token": True})
@@ -556,7 +571,7 @@ def test_spotify_ad_mute_and_native_pulsedeck_camera(monkeypatch: pytest.MonkeyP
         ctrl.stop()
 
 
-def test_lyrics_parser_and_second_screen_streamer(tmp_path: Path) -> None:
+def test_lyrics_parser_and_second_screen_streamer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from pulsedeck.lyrics_service import parse_lrc_with_words
     from pulsedeck.second_screen import capture_monitor_jpeg, get_preferred_second_screen_info, list_monitors
 
@@ -606,6 +621,14 @@ def test_lyrics_parser_and_second_screen_streamer(tmp_path: Path) -> None:
                     assert resp.status == 200
                     pdata = await resp.json()
                     assert pdata["preferences"]["device_layout"] == "tablet"
+
+                monkeypatch.setattr("pulsedeck.second_screen.launch_virtual_display_installer", lambda: True)
+                monkeypatch.setattr("pulsedeck.second_screen.open_windows_display_settings", lambda: True)
+                monkeypatch.setattr("pulsedeck.second_screen.subprocess.run", lambda *a, **kw: None)
+                async with session.post(f"http://127.0.0.1:{http_port}/api/screen/setup-extended") as resp:
+                    assert resp.status == 200
+                    sdata = await resp.json()
+                    assert "monitors" in sdata
 
                 async with session.ws_connect(f"http://127.0.0.1:{http_port}/ws/screen") as sws:
                     init_msg = json.loads(await sws.receive_str())

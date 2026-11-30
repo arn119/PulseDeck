@@ -31,6 +31,7 @@ from pulsedeck.second_screen import (
     handle_screen_input,
     launch_virtual_display_installer,
     open_windows_display_settings,
+    setup_extended_second_screen,
 )
 from pulsedeck.spotify_controller import SpotifyController, set_spotify_mute, set_spotify_volume, toggle_spotify_mute
 from pulsedeck.telemetry import TelemetryCollector
@@ -157,6 +158,7 @@ class PulseDeckServer:
         app.router.add_get("/api/monitors", self._handle_monitors_get)
         app.router.add_post("/api/screen/vdd-install", self._handle_vdd_install)
         app.router.add_post("/api/screen/display-settings", self._handle_display_settings)
+        app.router.add_post("/api/screen/setup-extended", self._handle_screen_setup_extended)
         app.router.add_post("/api/focus", self._handle_focus_window)
         app.router.add_get("/api/update/status", self._handle_update_status)
         app.router.add_post("/api/game/apply-setup", self._handle_game_apply_setup)
@@ -274,7 +276,7 @@ class PulseDeckServer:
 
     async def _telemetry_loop(self) -> None:
         while True:
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(0.85)
             snap = self.telemetry.snapshot()
             snap["webcam_active"] = self.webcam_active
             snap["webcam_fps"] = round(self.current_fps, 1)
@@ -445,6 +447,7 @@ class PulseDeckServer:
         return web.json_response(
             {
                 "app_name": cfg.get("app_name", "PulseDeck"),
+                "http_port": self.bound_http_port or int(cfg.get("http_port", 8444)),
                 "pages": self._enrich_pages_with_icons(cfg.get("pages", [])),
                 "webcam": cfg.get("webcam", {}),
                 "preferences": cfg.get("preferences", {}),
@@ -775,6 +778,12 @@ class PulseDeckServer:
         ok = open_windows_display_settings()
         return web.json_response({"ok": ok})
 
+    async def _handle_screen_setup_extended(self, request: web.Request) -> web.Response:
+        if not self._check_token(request):
+            raise web.HTTPUnauthorized(text="Invalid pairing token")
+        res = await asyncio.get_running_loop().run_in_executor(self._executor, setup_extended_second_screen)
+        return web.json_response(res)
+
     async def _handle_focus_window(self, request: web.Request) -> web.Response:
         if request.remote not in ("127.0.0.1", "::1") and not self._check_token(request):
             raise web.HTTPUnauthorized(text="Invalid pairing token")
@@ -836,8 +845,11 @@ class PulseDeckServer:
                     )
                     if not ws.closed and jpeg:
                         await ws.send_bytes(jpeg)
-                except Exception:
+                except (ConnectionResetError, RuntimeError):
                     break
+                except Exception:
+                    await asyncio.sleep(0.25)
+                    continue
                 interval = 1.0 / max(5, min(30, int(state["fps"])))
                 elapsed = time.monotonic() - t0
                 await asyncio.sleep(max(0.008, interval - elapsed))

@@ -163,8 +163,8 @@ def capture_monitor_jpeg(
     old = g32.SelectObject(hdc_mem, hbmp)
 
     try:
-        # 0x00CC0020 = SRCCOPY
-        g32.BitBlt(hdc_mem, 0, 0, w, h, hdc_screen, left, top, 0x00CC0020)
+        # 0x40CC0020 = SRCCOPY | CAPTUREBLT (captures layered/translucent Win11 windows too)
+        blt_ok = bool(g32.BitBlt(hdc_mem, 0, 0, w, h, hdc_screen, left, top, 0x40CC0020))
 
         bmi = _BITMAPINFO()
         bmi.bmiHeader.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
@@ -175,8 +175,24 @@ def capture_monitor_jpeg(
         bmi.bmiHeader.biCompression = 0  # BI_RGB
 
         raw_buf = (ctypes.c_ubyte * (w * h * 4))()
-        g32.GetDIBits(hdc_mem, hbmp, 0, h, raw_buf, ctypes.byref(bmi), 0)
-        img = Image.frombuffer("RGBA", (w, h), raw_buf, "raw", "BGRA", 0, 1).convert("RGB")
+        bits_ok = g32.GetDIBits(hdc_mem, hbmp, 0, h, raw_buf, ctypes.byref(bmi), 0)
+        if blt_ok and bits_ok:
+            img = Image.frombuffer("RGBA", (w, h), raw_buf, "raw", "BGRA", 0, 1).convert("RGB")
+        else:
+            try:
+                from PIL import ImageGrab
+                img = ImageGrab.grab(bbox=(left, top, left + w, top + h), all_screens=True).convert("RGB")
+            except Exception:
+                # Transient UAC / Lock-Screen / Monitor-Standby: return status card instead of crashing stream
+                pw = min(max_width or 1280, w)
+                ph = max(360, int(pw * h / max(1, w)))
+                img = Image.new("RGB", (pw, ph), color=(10, 15, 24))
+                d = ImageDraw.Draw(img)
+                d.text(
+                    (pw // 2 - 190, ph // 2 - 12),
+                    "Windows Desktop voruebergehend gesperrt / Standby — warte auf Entsperrung...",
+                    fill=(148, 163, 184),
+                )
     finally:
         g32.SelectObject(hdc_mem, old)
         g32.DeleteObject(hbmp)
@@ -283,3 +299,53 @@ def open_windows_display_settings() -> bool:
         return True
     except Exception:
         return False
+
+
+def setup_extended_second_screen() -> dict[str, Any]:
+    """Try switching Windows to Extended mode first; if only 1 monitor exists, launch Virtual Display setup."""
+    info = get_preferred_second_screen_info()
+    if info.get("has_extended_display"):
+        return {
+            "ok": True,
+            "action": "already_extended",
+            "message": "Erweiterter 2. Monitor ist bereits aktiv!",
+            **info,
+        }
+
+    if sys.platform == "win32":
+        import time
+
+        # If a second display (physical or VDD) is connected but mirrored/disabled, extend immediately
+        try:
+            subprocess.run(
+                ["DisplaySwitch.exe", "/extend"],
+                timeout=3.0,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+            )
+            time.sleep(0.9)
+            info_after = get_preferred_second_screen_info()
+            if info_after.get("has_extended_display"):
+                return {
+                    "ok": True,
+                    "action": "extended_switched",
+                    "message": "Windows auf „Anzeigen erweitern“ umgestellt — 2. Monitor bereit!",
+                    **info_after,
+                }
+        except Exception:
+            pass
+
+        vdd_started = launch_virtual_display_installer()
+        open_windows_display_settings()
+        return {
+            "ok": vdd_started,
+            "action": "vdd_installer_launched",
+            "message": (
+                "Nur 1 Monitor gefunden — Virtual Display Driver Setup & Anzeige-Einstellungen wurden am PC geöffnet. "
+                "Nach der Treiber-Installation in Windows auf „Diese Anzeigen erweitern“ stellen."
+            ),
+            **get_preferred_second_screen_info(),
+        }
+
+    return {"ok": False, "action": "unsupported", "message": "Nur unter Windows unterstützt.", **info}

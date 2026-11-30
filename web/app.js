@@ -218,9 +218,14 @@
     screenRightClickBtn: document.getElementById("screenRightClickBtn"),
     screenTextBtn: document.getElementById("screenTextBtn"),
     screenSetupBtn: document.getElementById("screenSetupBtn"),
+    screenRefreshBtn: document.getElementById("screenRefreshBtn"),
     screenFullBtn: document.getElementById("screenFullBtn"),
     screenStage: document.getElementById("screenStage"),
     screenCanvas: document.getElementById("screenCanvas"),
+    screenWaitBanner: document.getElementById("screenWaitBanner"),
+    screenExtendHint: document.getElementById("screenExtendHint"),
+    screenExtendNowBtn: document.getElementById("screenExtendNowBtn"),
+    screenHintDismissBtn: document.getElementById("screenHintDismissBtn"),
     screenExitFullBtn: document.getElementById("screenExitFullBtn"),
     navLyricsBtn: document.getElementById("navLyricsBtn"),
     navScreenBtn: document.getElementById("navScreenBtn"),
@@ -231,6 +236,12 @@
     lyricsTimeBadge: document.getElementById("lyricsTimeBadge"),
     lyricsProgressBar: document.getElementById("lyricsProgressBar"),
     lyricsModalFeed: document.getElementById("lyricsModalFeed"),
+    lyricEarlierBtn: document.getElementById("lyricEarlierBtn"),
+    lyricOffsetPill: document.getElementById("lyricOffsetPill"),
+    lyricLaterBtn: document.getElementById("lyricLaterBtn"),
+    tabLyricEarlierBtn: document.getElementById("tabLyricEarlierBtn"),
+    tabLyricOffsetPill: document.getElementById("tabLyricOffsetPill"),
+    tabLyricLaterBtn: document.getElementById("tabLyricLaterBtn"),
     prefDeviceLayoutSelect: document.getElementById("prefDeviceLayoutSelect"),
     prefLyricsToggle: document.getElementById("prefLyricsToggle"),
   };
@@ -295,6 +306,8 @@
   };
   let isTabletMode = false;
   let lastSpot = {};
+  let savedLyricOffset = Number(localStorage.getItem("pulsedeck_lyric_offset"));
+  if (!Number.isFinite(savedLyricOffset)) savedLyricOffset = 0.4;
   let lyricsState = {
     key: "",
     loading: false,
@@ -306,12 +319,15 @@
     updatedAtMs: 0,
     isPlaying: false,
     lastActiveLine: -1,
+    offsetSec: savedLyricOffset,
   };
   let screenWs = null;
   let screenTouchEnabled = true;
   let screenFullscreen = false;
   let screenImageSize = { w: 1920, h: 1080 };
   let screenDrawing = false;
+  let screenHintDismissed = false;
+  let screenReconnectTimer = null;
 
   function detectTabletDevice() {
     const mode = preferences.device_layout || "auto";
@@ -508,14 +524,31 @@
     }
 
     lastSpot = spot;
-    lyricsState.basePos = Number(spot.position_sec) || 0;
+    const incomingPos = Number(spot.position_sec) || 0;
+    const incomingPlaying = !!spot.is_playing && !spot.is_ad;
+    const newKey = spot.lyrics_key || "";
+    const curLocal = lyricsState.isPlaying && lyricsState.updatedAtMs
+      ? lyricsState.basePos + (Date.now() - lyricsState.updatedAtMs) / 1000
+      : lyricsState.basePos;
+
+    if (
+      newKey &&
+      newKey === lyricsState.key &&
+      incomingPlaying &&
+      lyricsState.isPlaying &&
+      Math.abs(incomingPos - curLocal) < 0.75
+    ) {
+      // Gently blend small SMTC drift so lyrics never snap backwards behind audio
+      lyricsState.basePos = curLocal * 0.65 + incomingPos * 0.35;
+    } else {
+      lyricsState.basePos = incomingPos;
+    }
     lyricsState.dur = Number(spot.duration_sec) || 0;
     lyricsState.updatedAtMs = Date.now();
-    lyricsState.isPlaying = !!spot.is_playing && !spot.is_ad;
+    lyricsState.isPlaying = incomingPlaying;
     if (els.lyricsTrackTitle) els.lyricsTrackTitle.textContent = spot.is_ad ? "🔇 Spotify Werbung" : (`🎤 ${spot.title || spot.track || "Live-Lyrics"}`);
     if (els.lyricsTrackArtist) els.lyricsTrackArtist.textContent = spot.artist || "Spotify";
 
-    const newKey = spot.lyrics_key || "";
     if (newKey && newKey !== lyricsState.key && preferences.show_lyrics !== false) {
       fetchLyricsForTrack(spot.artist || "", spot.title || "", lyricsState.dur, newKey);
     } else if (!newKey && lyricsState.key) {
@@ -587,12 +620,31 @@
     }
   }
 
+  function refreshOffsetPills() {
+    const v = Number(lyricsState.offsetSec || 0);
+    const lbl = `${v >= 0 ? "+" : ""}${v.toFixed(1)}s`;
+    if (els.lyricOffsetPill) els.lyricOffsetPill.textContent = lbl;
+    if (els.tabLyricOffsetPill) els.tabLyricOffsetPill.textContent = lbl;
+  }
+  function nudgeLyricOffset(delta) {
+    lyricsState.offsetSec = Math.max(-3.0, Math.min(3.0, Math.round(((lyricsState.offsetSec || 0) + delta) * 10) / 10));
+    localStorage.setItem("pulsedeck_lyric_offset", String(lyricsState.offsetSec));
+    refreshOffsetPills();
+    tickLyricsHighlight();
+  }
+  refreshOffsetPills();
+  if (els.lyricEarlierBtn) els.lyricEarlierBtn.onclick = () => nudgeLyricOffset(0.2);
+  if (els.lyricLaterBtn) els.lyricLaterBtn.onclick = () => nudgeLyricOffset(-0.2);
+  if (els.tabLyricEarlierBtn) els.tabLyricEarlierBtn.onclick = () => nudgeLyricOffset(0.2);
+  if (els.tabLyricLaterBtn) els.tabLyricLaterBtn.onclick = () => nudgeLyricOffset(-0.2);
+
   function tickLyricsHighlight() {
     if (!lastSpot.running || preferences.show_lyrics === false) return;
-    let curPos = lyricsState.basePos;
+    let rawPos = lyricsState.basePos;
     if (lyricsState.isPlaying && lyricsState.updatedAtMs) {
-      curPos += (Date.now() - lyricsState.updatedAtMs) / 1000;
+      rawPos += (Date.now() - lyricsState.updatedAtMs) / 1000;
     }
+    let curPos = rawPos + (Number(lyricsState.offsetSec) || 0);
     if (lyricsState.dur > 0) curPos = Math.min(lyricsState.dur, curPos);
     curPos = Math.max(0, curPos);
 
@@ -731,6 +783,7 @@
       if (!resp.ok) return;
       const data = await resp.json();
       els.tokenModal.classList.add("hidden");
+      if (data.http_port) hostHttpPort = Number(data.http_port) || 8444;
       pages = data.pages || [];
       if (data.preferences) applyPreferences(data.preferences);
       if (data.webcam) applyCamSettings(data.webcam, false);
@@ -1655,6 +1708,10 @@
 
   // ---------- Tablet 2nd Screen Streamer & Touch-Mouse Control ----------
   function closeScreenStream() {
+    if (screenReconnectTimer) {
+      clearTimeout(screenReconnectTimer);
+      screenReconnectTimer = null;
+    }
     if (screenFullscreen) setScreenFullscreen(false);
     if (screenWs) {
       try { screenWs.close(); } catch {}
@@ -1676,15 +1733,71 @@
     }
   }
 
-  function openScreenStream() {
-    if (screenWs && (screenWs.readyState === WebSocket.OPEN || screenWs.readyState === WebSocket.CONNECTING)) return;
-    const proto = window.location.protocol === "https:" ? "wss" : "ws";
-    const tq = token ? `?token=${encodeURIComponent(token)}` : "";
-    els.screenStatusPill.textContent = "🖥️ Verbinde…";
-    screenWs = new WebSocket(`${proto}://${window.location.host}/ws/screen${tq}`);
-    screenWs.binaryType = "blob";
+  async function drawScreenFrameBlob(blob) {
+    const ctx = els.screenCanvas.getContext("2d");
+    if (!ctx) return;
+    if (typeof createImageBitmap === "function") {
+      try {
+        const bmp = await createImageBitmap(blob);
+        screenImageSize = { w: bmp.width, h: bmp.height };
+        if (els.screenCanvas.width !== bmp.width || els.screenCanvas.height !== bmp.height) {
+          els.screenCanvas.width = bmp.width;
+          els.screenCanvas.height = bmp.height;
+        }
+        ctx.drawImage(bmp, 0, 0);
+        bmp.close();
+        if (els.screenWaitBanner) els.screenWaitBanner.classList.add("hidden");
+        return;
+      } catch {}
+    }
+    const objUrl = URL.createObjectURL(blob);
+    try {
+      await new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          screenImageSize = { w: img.naturalWidth || 1280, h: img.naturalHeight || 720 };
+          if (els.screenCanvas.width !== screenImageSize.w || els.screenCanvas.height !== screenImageSize.h) {
+            els.screenCanvas.width = screenImageSize.w;
+            els.screenCanvas.height = screenImageSize.h;
+          }
+          ctx.drawImage(img, 0, 0);
+          if (els.screenWaitBanner) els.screenWaitBanner.classList.add("hidden");
+          resolve();
+        };
+        img.onerror = reject;
+        img.src = objUrl;
+      });
+    } finally {
+      URL.revokeObjectURL(objUrl);
+    }
+  }
 
-    screenWs.onopen = () => {
+  function openScreenStream(forceTls = false) {
+    if (screenWs && (screenWs.readyState === WebSocket.OPEN || screenWs.readyState === WebSocket.CONNECTING)) return;
+    if (screenReconnectTimer) {
+      clearTimeout(screenReconnectTimer);
+      screenReconnectTimer = null;
+    }
+    const tq = token ? `?token=${encodeURIComponent(token)}` : "";
+    const useFastLanWs = !forceTls && !!window.PulseDeckAndroid && !!hostHttpPort;
+    const proto = window.location.protocol === "https:" ? "wss" : "ws";
+    const wsUrl = useFastLanWs
+      ? `ws://${window.location.hostname}:${hostHttpPort}/ws/screen${tq}`
+      : `${proto}://${window.location.host}/ws/screen${tq}`;
+
+    els.screenStatusPill.textContent = "🖥️ Verbinde…";
+    if (els.screenWaitBanner) {
+      els.screenWaitBanner.textContent = "🖥️ Verbinde mit Windows-Bildschirm…";
+      els.screenWaitBanner.classList.remove("hidden");
+    }
+
+    let gotOpen = false;
+    const sock = new WebSocket(wsUrl);
+    sock.binaryType = "blob";
+    screenWs = sock;
+
+    sock.onopen = () => {
+      gotOpen = true;
       els.screenStatusPill.textContent = "🖥️ Live 2. Monitor";
       sendScreenJson({
         type: "screen_settings",
@@ -1693,11 +1806,28 @@
       });
     };
 
-    screenWs.onclose = () => {
-      els.screenStatusPill.textContent = "🖥️ Getrennt";
+    sock.onerror = () => {
+      if (screenWs === sock) screenWs = null;
+      if (!gotOpen && useFastLanWs && activeNav === "screen") {
+        openScreenStream(true);
+      }
     };
 
-    screenWs.onmessage = async (ev) => {
+    sock.onclose = () => {
+      if (screenWs === sock) screenWs = null;
+      els.screenStatusPill.textContent = "🖥️ Getrennt";
+      if (activeNav === "screen") {
+        if (els.screenWaitBanner) {
+          els.screenWaitBanner.textContent = "⏳ Verbindung getrennt — verbinde erneut…";
+          els.screenWaitBanner.classList.remove("hidden");
+        }
+        screenReconnectTimer = setTimeout(() => {
+          if (activeNav === "screen") openScreenStream(false);
+        }, 1400);
+      }
+    };
+
+    sock.onmessage = async (ev) => {
       if (typeof ev.data === "string") {
         let msg;
         try { msg = JSON.parse(ev.data); } catch { return; }
@@ -1712,22 +1842,17 @@
           }
           els.screenStatusPill.textContent = msg.has_extended_display
             ? "🖥️ Monitor 2 (Erweitert)"
-            : "🖥️ Primärer Monitor";
+            : "🖥️ Spiegel-Modus (1 Monitor)";
+          if (els.screenExtendHint) {
+            els.screenExtendHint.classList.toggle("hidden", !!msg.has_extended_display || screenHintDismissed);
+          }
         }
         return;
       }
       if (screenDrawing || !(ev.data instanceof Blob)) return;
       screenDrawing = true;
       try {
-        const bmp = await createImageBitmap(ev.data);
-        screenImageSize = { w: bmp.width, h: bmp.height };
-        if (els.screenCanvas.width !== bmp.width || els.screenCanvas.height !== bmp.height) {
-          els.screenCanvas.width = bmp.width;
-          els.screenCanvas.height = bmp.height;
-        }
-        const ctx = els.screenCanvas.getContext("2d");
-        ctx.drawImage(bmp, 0, 0);
-        bmp.close();
+        await drawScreenFrameBlob(ev.data);
       } catch {} finally {
         screenDrawing = false;
       }
@@ -1753,16 +1878,22 @@
   if (els.screenCanvas) {
     let draggingPointer = false;
     let movedDuringTouch = false;
+    let downX = 0;
+    let downY = 0;
     els.screenCanvas.onpointerdown = (e) => {
       if (!screenTouchEnabled) return;
       draggingPointer = true;
       movedDuringTouch = false;
+      downX = e.clientX;
+      downY = e.clientY;
       const { nx, ny } = mapCanvasCoords(e.clientX, e.clientY);
       sendScreenJson({ type: "pointer", action: "move", nx, ny });
     };
     els.screenCanvas.onpointermove = (e) => {
       if (!screenTouchEnabled || !draggingPointer) return;
-      movedDuringTouch = true;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
+        movedDuringTouch = true;
+      }
       const { nx, ny } = mapCanvasCoords(e.clientX, e.clientY);
       sendScreenJson({ type: "pointer", action: "move", nx, ny });
     };
@@ -1774,6 +1905,7 @@
         sendScreenJson({ type: "pointer", action: e.button === 2 ? "right_click" : "click", nx, ny });
       }
     };
+    els.screenCanvas.onpointercancel = () => { draggingPointer = false; };
     els.screenCanvas.oncontextmenu = (e) => {
       e.preventDefault();
       if (!screenTouchEnabled) return;
@@ -1800,9 +1932,28 @@
     const txt = window.prompt("Text an PC senden:");
     if (txt) sendScreenJson({ type: "key_text", text: txt });
   };
-  if (els.screenSetupBtn) els.screenSetupBtn.onclick = () => {
-    fetch(`/api/screen/display-settings${apiQueryToken()}`, { method: "POST" }).catch(() => {});
-    showToast("Windows Anzeige-Einstellungen am PC geöffnet (auf „Erweitern“ stellen, falls 2. Monitor da ist; oder in PC Studio VDD installieren).");
+  async function setupExtendedMonitorFromTablet() {
+    try {
+      const resp = await fetch(`/api/screen/setup-extended${apiQueryToken()}`, { method: "POST" });
+      const data = await resp.json();
+      showToast(data.message || "2. Monitor Setup am PC gestartet.");
+      if (data.has_extended_display) {
+        sendScreenJson({ type: "select_monitor", id: Number(data.preferred_monitor_id || 1) });
+      }
+    } catch {
+      fetch(`/api/screen/display-settings${apiQueryToken()}`, { method: "POST" }).catch(() => {});
+      showToast("Windows Anzeige-Einstellungen am PC geöffnet.");
+    }
+  }
+  if (els.screenSetupBtn) els.screenSetupBtn.onclick = setupExtendedMonitorFromTablet;
+  if (els.screenExtendNowBtn) els.screenExtendNowBtn.onclick = setupExtendedMonitorFromTablet;
+  if (els.screenHintDismissBtn) els.screenHintDismissBtn.onclick = () => {
+    screenHintDismissed = true;
+    if (els.screenExtendHint) els.screenExtendHint.classList.add("hidden");
+  };
+  if (els.screenRefreshBtn) els.screenRefreshBtn.onclick = () => {
+    closeScreenStream();
+    openScreenStream(false);
   };
   if (els.screenFullBtn) els.screenFullBtn.onclick = () => setScreenFullscreen(true);
   if (els.screenExitFullBtn) els.screenExitFullBtn.onclick = () => setScreenFullscreen(false);

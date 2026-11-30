@@ -12,7 +12,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "2.0.1"
 DEFAULT_GITHUB_REPO = "arn119/PulseDeck"
 
 

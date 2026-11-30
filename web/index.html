@@ -103,7 +103,12 @@
         <section id="tabletLyricsCard" class="card tablet-lyrics-card">
           <div class="s-head">
             <span class="s-badge">🎤 LIVE-LYRICS</span>
-            <span id="tabLyricTime" class="s-state">00:00 / 00:00</span>
+            <div class="st-group">
+              <button id="tabLyricEarlierBtn" class="ic xs" type="button" title="Text früher">-0.2s</button>
+              <span id="tabLyricOffsetPill" class="s-pill">+0.4s</span>
+              <button id="tabLyricLaterBtn" class="ic xs" type="button" title="Text später">+0.2s</button>
+              <span id="tabLyricTime" class="s-state">00:00 / 00:00</span>
+            </div>
           </div>
           <div id="tabletLyricsFeed" class="lyrics-feed compact-feed">
             <div class="lyric-empty">Starte einen Song in Spotify für synchrone Wort- &amp; Satz-Lyrics.</div>
@@ -229,12 +234,19 @@
           <button id="screenTouchBtn" class="ctrl-btn active" type="button">👆 Touch-Maus: AN</button>
           <button id="screenRightClickBtn" class="ctrl-btn" type="button">🖱️ Rechtsklick</button>
           <button id="screenTextBtn" class="ctrl-btn" type="button">⌨️ Text</button>
+          <button id="screenRefreshBtn" class="ctrl-btn" type="button" title="Monitore &amp; Stream neu laden">🔄</button>
           <button id="screenSetupBtn" class="ctrl-btn" type="button">➕ 2. Monitor</button>
           <button id="screenFullBtn" class="ctrl-btn" type="button">⛶ Vollbild</button>
         </div>
       </div>
       <div id="screenStage" class="card screen-stage">
         <canvas id="screenCanvas"></canvas>
+        <div id="screenWaitBanner" class="screen-wait">🖥️ Verbinde mit Windows-Bildschirm…</div>
+        <div id="screenExtendHint" class="screen-notice hidden">
+          <span>ℹ️ Aktuell Spiegel-Modus (1 Monitor erkannt). Für einen eigenen erweiterten 2. Desktop:</span>
+          <button id="screenExtendNowBtn" class="ctrl-btn active" type="button">➕ 2. Monitor einrichten</button>
+          <button id="screenHintDismissBtn" class="ic sm" type="button" aria-label="Hinweis ausblenden">✕</button>
+        </div>
         <button id="screenExitFullBtn" class="ctrl-btn hidden" type="button">✕ Leiste zeigen</button>
       </div>
     </main>
@@ -261,6 +273,9 @@
             <p id="lyricsTrackArtist" class="sheet-sub">Spotify</p>
           </div>
           <div class="st-group">
+            <button id="lyricEarlierBtn" class="ctrl-btn" type="button" title="Lyrics früher anzeigen">⏪ -0.2s</button>
+            <span id="lyricOffsetPill" class="s-pill">+0.4s</span>
+            <button id="lyricLaterBtn" class="ctrl-btn" type="button" title="Lyrics später anzeigen">+0.2s ⏩</button>
             <span id="lyricsTimeBadge" class="s-pill">00:00 / 00:00</span>
             <button id="lyricsCloseBtn" class="ic sm" type="button" aria-label="Schließen">✕</button>
           </div>

@@ -2,7 +2,7 @@
 ; Produces dist\PulseDeck-Setup.exe (includes PulseDeck Studio, Webcam App, Native PulseDeck Camera DLL & PulseDeck.apk)
 
 #define MyAppName "PulseDeck"
-#define MyAppVersion "2.0.0"
+#define MyAppVersion "2.0.1"
 #define MyAppPublisher "PulseDeck"
 #define MyAppURL "https://github.com/arn119/PulseDeck"
 

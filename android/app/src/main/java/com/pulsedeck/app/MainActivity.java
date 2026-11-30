@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
 
     private static final String PREFS_NAME = "pulsedeck_prefs";
     private static final String KEY_URL = "server_url";
-    private static final String APP_VERSION = "2.0.0";
+    private static final String APP_VERSION = "2.0.1";
     private static final int REQ_CAMERA = 1001;
 
     private FrameLayout rootContainer;
